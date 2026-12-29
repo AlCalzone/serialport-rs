@@ -8,6 +8,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+
+* Add `SerialPortBuilder::hangup_on_close` for controlling whether DTR and RTS
+  are dropped when closing a port on POSIX platforms.
+
 ### Changed
 ### Fixed
 

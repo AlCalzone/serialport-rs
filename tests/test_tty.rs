@@ -162,3 +162,36 @@ fn test_ttyport_set_nonstandard_baud() {
     slave.set_baud_rate(1_200_000).unwrap();
     assert_eq!(slave.baud_rate().unwrap(), 1_200_000);
 }
+
+// Opening a pseudo terminal with a non-zero baud rate fails on macOS and iOS
+#[test]
+#[cfg_attr(any(target_os = "ios", target_os = "macos"), ignore)]
+fn test_ttyport_hangup_on_close() {
+    fn hupcl(fd: RawFd) -> bool {
+        let mut termios = std::mem::MaybeUninit::<libc::termios>::uninit();
+        assert_eq!(unsafe { libc::tcgetattr(fd, termios.as_mut_ptr()) }, 0);
+        unsafe { termios.assume_init() }.c_cflag & libc::HUPCL != 0
+    }
+
+    // FIXME: Create a mutex across all tests for using `TTYPort::pair()` as it's not threadsafe
+    let (_master, slave) = TTYPort::pair().expect("Unable to create ptty pair");
+    let name = slave.name().unwrap();
+    let builder = serialport::new(name, 115_200).exclusive(false);
+
+    for (hangup, expected) in [
+        (Some(true), true),
+        (None, true),
+        (Some(false), false),
+        (None, false),
+    ] {
+        let mut builder = builder.clone();
+        if let Some(hangup) = hangup {
+            builder = builder.hangup_on_close(hangup);
+        }
+
+        let port = TTYPort::open(&builder).expect("unable to open");
+        assert_eq!(hupcl(port.as_raw_fd()), expected);
+        drop(port);
+        assert_eq!(hupcl(slave.as_raw_fd()), expected);
+    }
+}

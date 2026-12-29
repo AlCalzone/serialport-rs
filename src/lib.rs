@@ -336,6 +336,9 @@ pub struct SerialPortBuilder {
     timeout: Duration,
     /// The state to set DTR to when opening the device
     dtr_on_open: Option<bool>,
+    /// Whether to drop the modem control lines when closing the device
+    #[cfg(unix)]
+    hangup_on_close: Option<bool>,
     /// Whether to enforce exclusive access to the port
     #[cfg(unix)]
     exclusive: bool,
@@ -418,6 +421,18 @@ impl SerialPortBuilder {
     #[must_use]
     pub fn preserve_dtr_on_open(mut self) -> Self {
         self.dtr_on_open = None;
+        self
+    }
+
+    /// Set whether the modem control lines (DTR and RTS) are dropped when the last handle to the
+    /// device is closed
+    ///
+    /// This controls the `HUPCL` flag of the TTY. The flag stays set on the device after closing it
+    /// and affects other applications using it. By default, the flag is left unchanged.
+    #[cfg(unix)]
+    #[must_use]
+    pub fn hangup_on_close(mut self, hangup: bool) -> Self {
+        self.hangup_on_close = Some(hangup);
         self
     }
 
@@ -1054,6 +1069,8 @@ pub fn new<'a>(path: impl Into<std::borrow::Cow<'a, str>>, baud_rate: u32) -> Se
         // this. Sorry for this back and forth, Christian.
         dtr_on_open: None,
         #[cfg(unix)]
+        hangup_on_close: None,
+        #[cfg(unix)]
         exclusive: true,
     }
 }
@@ -1095,6 +1112,8 @@ mod test {
         assert_eq!(builder.stop_bits, StopBits::One);
         assert_eq!(builder.timeout, Duration::ZERO);
         assert_eq!(builder.dtr_on_open, None);
+        #[cfg(unix)]
+        assert_eq!(builder.hangup_on_close, None);
         #[cfg(unix)]
         assert!(builder.exclusive);
     }

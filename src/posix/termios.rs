@@ -184,6 +184,14 @@ pub(crate) fn set_stop_bits(termios: &mut Termios, stop_bits: StopBits) {
     };
 }
 
+pub(crate) fn set_hangup_on_close(termios: &mut Termios, hangup: bool) {
+    if hangup {
+        termios.c_cflag |= libc::HUPCL;
+    } else {
+        termios.c_cflag &= !libc::HUPCL;
+    }
+}
+
 #[cfg(any(
     target_os = "android",
     all(
